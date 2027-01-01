@@ -10,7 +10,7 @@
 
 import { ErrorEx } from "../core/lib/error.ts";
 import { warning } from "./log.ts";
-import { dirname } from "./path.ts";
+import { basename, dirname, join } from "./path.ts";
 
 export class KvDamagedError extends ErrorEx {
   readonly file: string;
@@ -61,8 +61,23 @@ export async function kvOp<T>(file: string, op: () => Promise<T>): Promise<T> {
   }
 }
 
-export function openKv(file: string): Promise<Deno.Kv> {
-  return kvOp(file, () => Deno.openKv(file));
+/**
+ * Resolve symbolic links in the cache path. Deno KV cannot open a database
+ * whose path goes through a symbolic link ("unable to open database file"),
+ * which happens when e.g. ~/.cache is a link. The database file itself may
+ * not exist yet, so resolve the folder and keep the file name.
+ */
+async function resolveKvPath(file: string): Promise<string> {
+  try {
+    return join(await Deno.realPath(dirname(file)), basename(file));
+  } catch {
+    return file;
+  }
+}
+
+export async function openKv(file: string): Promise<Deno.Kv> {
+  const path = await resolveKvPath(file);
+  return kvOp(file, () => Deno.openKv(path));
 }
 
 export async function getKv<T>(
