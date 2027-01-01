@@ -333,7 +333,9 @@ export async function serveProject(
     options,
     !pdfOutput, // we don't render on reload for pdf output
     renderManager,
-    stopServer,
+    // stopServer is assigned the preview server's stop below, after the
+    // watcher is created, so pass a closure that looks it up when called
+    () => stopServer(),
   );
 
   // print status
